@@ -7,7 +7,7 @@ import { currentTask, deliveredTasks, pendingTasks } from "../queue/task-model.j
 function activeAgentAccent(view, t) {
   const agent = agents().find((candidate) => candidate.address === view.agentId);
   const terminal = terminals().find((candidate) => candidate.address === view.agentId);
-  return terminal?.program?.color || agent?.program?.color || t.accent;
+  return agent?.program?.color || terminal?.program?.color || t.accent;
 }
 
 /** @param {string | null | undefined} value @param {string} color @param {number} [size] */
@@ -148,8 +148,17 @@ export function renderPanel(view, cx) {
   const pending = pendingTasks(queue);
   const delivered = deliveredTasks(queue);
   const selectedTerminal = view.selectedTerminal();
-  const candidates = agents().map((agent) => terminals().find((terminal) => terminal.address === agent.address) ?? agent);
-  const selectedAgent = candidates.find((agent) => agent.address === view.agentId);
+  const agentList = agents();
+  const terminalList = terminals();
+  const candidates = agentList.map((agent) => {
+    const terminal = terminalList.find((item) => item.address === agent.address);
+    return {
+      address: agent.address,
+      name: terminal?.name || agent.program?.name || agent.address,
+      program: agent.program,
+    };
+  });
+  const selectedAgent = agentList.find((agent) => agent.address === view.agentId);
   const agentAccent = selectedAgent?.program?.color || activeAgentAccent(view, t);
   const spinner = ["◴", "◷", "◶", "◵"][view.loadingFrame % 4];
   const loadingMessage = view.cancelPendingApprovalId ? "Cancelando aprovação…"
@@ -170,12 +179,12 @@ export function renderPanel(view, cx) {
     const iconIsTinted = agent.program?.tint ?? false;
     const icon = iconPath
       ? iconIsTinted
-        ? svg(iconPath).size(17).text_color(active ? t.accent_foreground : t.muted)
+        ? svg(iconPath).size(17).text_color(active ? agentColor : t.muted)
         : image(iconPath).size(17).opacity(active ? 1 : 0.42)
-      : div().text_size(11).font_semibold().text_color(active ? t.accent_foreground : t.muted)
+      : div().text_size(11).font_semibold().text_color(active ? agentColor : t.muted)
         .child((name || "?").slice(0, 1).toUpperCase());
     const iconTile = h_flex().w(30).h(30).rounded(7).items_center().justify_center()
-      .bg(active ? agentColor : t.raised)
+      .bg(t.selected)
       .border(1).border_color(active ? agentColor : t.border)
       .child(icon);
     return div().id(`agent-${address}`).p(2).rounded(8)
