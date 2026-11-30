@@ -1,6 +1,7 @@
 import { InputState, TextareaState } from "gpui-base";
 import {
   appHome,
+  agents,
   checking,
   closeOverlay,
   exec,
@@ -80,6 +81,10 @@ export default class TaskQueueController {
   cancelingTaskId = null;
   loadingFrame = 0;
   polling = false;
+  /** @type {string | null} */
+  lastPolledAgentId = null;
+  /** @type {Record<string, number>} */
+  lastProgressReadAtByAgent = {};
   processingMessage = "";
   error = "";
   /** @type {import("gpui-base").InputState} */
@@ -90,7 +95,6 @@ export default class TaskQueueController {
   taskOptions = { gitCommit: false, gitPush: false };
   /** @type {{ checking: boolean, repo: boolean, origin: boolean, message: string }} */
   gitCapabilities = { checking: false, repo: false, origin: false, message: "" };
-  lastProgressReadAt = 0;
   /** @type {string | null} */
   lastDraftId = null;
 
@@ -109,7 +113,7 @@ export default class TaskQueueController {
     this.agentId = this.mode === "new-task"
       ? this.dialogAgentId
       : focused()?.agent ?? focused()?.terminal ?? null;
-    this.lastFocusedAgent = this.agentId;
+    this.lastFocusedAgent = focused()?.agent ?? null;
     this.expanded = null;
     this.confirmRemoveTaskId = null;
     this.nowExpanded = false;
@@ -122,6 +126,8 @@ export default class TaskQueueController {
     this.cancelingTaskId = null;
     this.loadingFrame = 0;
     this.polling = false;
+    this.lastPolledAgentId = null;
+    this.lastProgressReadAtByAgent = {};
     this.processingMessage = "";
     this.error = "";
     this.title = InputState.new({ placeholder: "Nome curto da tarefa" });
@@ -134,7 +140,6 @@ export default class TaskQueueController {
     this.prompt.on("change", (_event, cx) => cx.notify());
     this.taskOptions = { gitCommit: false, gitPush: false };
     this.gitCapabilities = { checking: false, repo: false, origin: false, message: "" };
-    this.lastProgressReadAt = 0;
 
     if (!checking() && this.mode === "new-task") {
       cx.spawn(async (/** @type {any} */ cx) => this.detectGitCapabilities(cx));
@@ -153,7 +158,10 @@ export default class TaskQueueController {
           cx.notify();
         }
       });
-      cx.timer.every(500, (/** @type {any} */ cx) => pollAgent(this, cx));
+      cx.timer.every(500, (/** @type {any} */ cx) => {
+        this.syncFocusedAgent(cx);
+        pollAgent(this, cx);
+      });
       cx.timer.every(250, (/** @type {any} */ cx) => {
         const taskIsRunning = this.queue().tasks.some((task) => task.status === "In Progress" || task.waitingForCommandApproval);
         if (this.sendingTaskId || this.cancelPendingApprovalId || this.cancelingTaskId ||
@@ -184,13 +192,13 @@ export default class TaskQueueController {
   }
 
   /** @param {any} cx */
-  async save(cx) {
-    const ownsProcessingMessage = !this.processingMessage;
+  async save(cx, showProcessing = true) {
+    const ownsProcessingMessage = showProcessing && !this.processingMessage;
     if (ownsProcessingMessage) this.processingMessage = "Salvando alterações da fila…";
     cx.notify();
     try {
       this.snapshot = await saveQueue(writeTextFile, DATA_PATH, this.store, this.snapshot);
-      this.error = "";
+      if (showProcessing) this.error = "";
     } catch (error) {
       this.error = `Falha ao salvar. Recarregue antes de editar novamente: ${errorMessage(error)}`;
     } finally {
@@ -199,13 +207,27 @@ export default class TaskQueueController {
     }
   }
 
-  /** @returns {(Record<string, any> & { address: string, name?: string, program?: { name?: string } }) | null} */
-  selectedTerminal() {
-    const selected = this.agentId;
+  /** @param {string | null} [agentId] @returns {(Record<string, any> & { address: string, name?: string, program?: { name?: string } }) | null} */
+  selectedTerminal(agentId = this.agentId) {
+    const selected = agentId;
     const terminal = selected
       ? terminals().find((item) => item.address === selected)
       : terminals().find((item) => item.address === focused()?.terminal);
     return terminal ? /** @type {Record<string, any> & { address: string }} */ (/** @type {unknown} */ (terminal)) : null;
+  }
+
+  /** @param {any} cx */
+  syncFocusedAgent(cx) {
+    const focusedAgent = focused()?.agent ?? null;
+    if (focusedAgent === this.lastFocusedAgent) return;
+    this.lastFocusedAgent = focusedAgent;
+    if (!focusedAgent || !agents().some((agent) => agent.address === focusedAgent)) return;
+    this.agentId = focusedAgent;
+    this.expanded = null;
+    this.confirmRemoveTaskId = null;
+    this.nowExpanded = false;
+    this.processingMessage = "";
+    cx.notify();
   }
 
   /** @param {any} cx */
@@ -425,11 +447,12 @@ export default class TaskQueueController {
     await this.save(cx);
   }
 
-  /** @param {import("../queue/task-types.js").Task} task @param {any} cx @param {boolean} [preapproved] */
-  approve(task, cx, preapproved = false) {
-    const queue = this.queue();
+  /** @param {import("../queue/task-types.js").Task} task @param {any} cx @param {boolean} [preapproved] @param {string | null} [agentId] */
+  approve(task, cx, preapproved = false, agentId = this.agentId) {
+    const queue = this.queue(agentId);
+    const showQueueMessage = () => this.agentId === agentId;
     if (!queue.running) {
-      this.error = "Inicie ou retome a fila antes de aprovar a tarefa.";
+      if (showQueueMessage()) this.error = "Inicie ou retome a fila antes de aprovar a tarefa.";
       cx.notify();
       return;
     }
@@ -456,33 +479,33 @@ export default class TaskQueueController {
       const nextReady = queue.tasks.find((entry) => entry.status === "Ready");
       if (nextReady && nextReady.id !== task.id) {
         this.save(cx);
-        this.approve(nextReady, cx, true);
+        this.approve(nextReady, cx, true, agentId);
         return;
       }
     }
 
     if (task.status === "Queued" && preapproved) this.setStatus(task, "Ready");
 
-    const terminal = this.selectedTerminal();
+    const terminal = this.selectedTerminal(agentId);
     if ((task.status !== "Ready" && task.status !== "Waiting") || this.sendingTaskId) return;
     if (!terminal) {
-      this.error = "Não encontrei o terminal do agente selecionado. Selecione o agente novamente e tente outra vez.";
+      if (showQueueMessage()) this.error = "Não encontrei o terminal do agente selecionado. Selecione o agente novamente e tente outra vez.";
       cx.notify();
       return;
     }
     task.approved = true;
     this.sendingTaskId = task.id;
     this.sendingPurpose = "task";
-    this.lastProgressReadAt = 0;
+    if (agentId) this.lastProgressReadAtByAgent[agentId] = 0;
     this.cancelPendingApprovalId = null;
     task.waitingForCommandApproval = false;
     this.setStatus(task, "In Progress");
-    this.error = "Enviando tarefa ao agente…";
+    if (showQueueMessage()) this.error = "Enviando tarefa ao agente…";
     cx.notify();
     cx.spawn(async (/** @type {any} */ cx) => {
       try {
         if (this.cancelPendingApprovalId === task.id) {
-          this.error = "Aprovação cancelada. A tarefa continua aguardando.";
+          if (showQueueMessage()) this.error = "Aprovação cancelada. A tarefa continua aguardando.";
           return;
         }
         const execution = await submitAgentPrompt(
@@ -501,35 +524,35 @@ export default class TaskQueueController {
             interruptionError = errorMessage(error);
           }
           if (interruptionError) throw new Error(interruptionError);
-          this.setStatus(task, this.queue().running ? "Waiting" : "Queued");
-          placeCancelledTaskAfterApproved(this.queue(), task);
-          this.error = "Aprovação desfeita. Se o prompt ficou no campo de texto, limpe-o manualmente.";
-          await this.save(cx);
+          this.setStatus(task, this.queue(agentId).running ? "Waiting" : "Queued");
+          placeCancelledTaskAfterApproved(this.queue(agentId), task);
+          if (showQueueMessage()) this.error = "Aprovação desfeita. Se o prompt ficou no campo de texto, limpe-o manualmente.";
+          await this.save(cx, showQueueMessage());
           return;
         }
         task.execution = execution;
         this.setStatus(task, "In Progress");
-        this.error = "";
-        await this.save(cx);
+        if (showQueueMessage()) this.error = "";
+        await this.save(cx, showQueueMessage());
       } catch (error) {
         if (this.cancelPendingApprovalId === task.id) {
           const message = errorMessage(error);
           if (/status_mismatch|agente está ocupado/i.test(message)) {
-            this.setStatus(task, this.queue().running ? "Waiting" : "Queued");
-            placeCancelledTaskAfterApproved(this.queue(), task);
-            this.error = "A tarefa foi cancelada antes do envio; o agente já estava ocupado.";
+            this.setStatus(task, this.queue(agentId).running ? "Waiting" : "Queued");
+            placeCancelledTaskAfterApproved(this.queue(agentId), task);
+            if (showQueueMessage()) this.error = "A tarefa foi cancelada antes do envio; o agente já estava ocupado.";
           } else {
             task.approved = false;
             this.setStatus(task, "Blocked");
             task.blockReason = "O cancelamento não pôde ser confirmado. Confira o chat do agente antes de retomar. " + message;
-            this.error = "Não foi possível confirmar o cancelamento; a tarefa foi bloqueada por segurança. Confira o chat do agente.";
+            if (showQueueMessage()) this.error = "Não foi possível confirmar o cancelamento; a tarefa foi bloqueada por segurança. Confira o chat do agente.";
           }
-          await this.save(cx);
+          await this.save(cx, showQueueMessage());
         } else {
-          this.setStatus(task, this.queue().running ? "Waiting" : "Queued");
-          placeCancelledTaskAfterApproved(this.queue(), task);
-          this.error = "Falha ao enviar a tarefa: " + errorMessage(error);
-          await this.save(cx);
+          this.setStatus(task, this.queue(agentId).running ? "Waiting" : "Queued");
+          placeCancelledTaskAfterApproved(this.queue(agentId), task);
+          if (showQueueMessage()) this.error = "Falha ao enviar a tarefa: " + errorMessage(error);
+          await this.save(cx, showQueueMessage());
         }
         cx.notify();
       } finally {

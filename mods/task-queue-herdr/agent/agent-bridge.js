@@ -1,4 +1,4 @@
-import { hc } from "herdr";
+import { hc, terminals } from "herdr";
 import { pauseQueueIfEmpty, setTaskStatus, taskOutcome } from "../queue/task-model.js";
 
 /** @typedef {import("../queue/task-types.js").Task} Task */
@@ -59,11 +59,34 @@ export async function submitAgentPrompt(terminal, prompt, isCancelled = () => fa
 
 /** @param {any} view @param {any} cx */
 export async function pollAgent(view, cx) {
+  if (view.busy || view.sendingTaskId || view.cancelingTaskId || view.polling) return;
+  const queues = Object.values(view.store.queues);
+  const readyQueue = queues.find((queue) => queue.running &&
+    !queue.tasks.some((task) => task.status === "In Progress" || task.status === "Blocked" || task.status === "Awaiting Approval") &&
+    queue.tasks.some((task) => task.status === "Ready" && task.approved));
+  const readyTask = readyQueue?.tasks.find((task) => task.status === "Ready" && task.approved);
+  if (readyQueue && readyTask) {
+    view.approve(readyTask, cx, true, readyQueue.agentId);
+    return;
+  }
+
+  const connectedTerminals = terminals();
+  const activeQueues = queues.map((queue) => ({
+    queue,
+    active: queue.tasks.find((task) => task.status === "In Progress"),
+    terminal: connectedTerminals.find((terminal) => terminal.address === queue.agentId),
+  })).filter((entry) => entry.active && entry.terminal);
+  if (activeQueues.length === 0) return;
+  const lastIndex = activeQueues.findIndex((entry) => entry.queue.agentId === view.lastPolledAgentId);
+  const target = activeQueues[(lastIndex + 1) % activeQueues.length];
+  if (!target?.active || !target.terminal || !target.queue.agentId) return;
   /** @type {AgentQueue} */
-  const queue = view.queue();
-  const active = queue.tasks.find((task) => task.status === "In Progress");
-  const terminal = view.selectedTerminal();
-  if (!active || !terminal || view.busy || view.sendingTaskId || view.cancelingTaskId || view.polling) return;
+  const queue = target.queue;
+  const agentId = queue.agentId;
+  const active = target.active;
+  const terminal = target.terminal;
+  const isVisibleQueue = () => agentId === view.agentId;
+  view.lastPolledAgentId = agentId;
   view.polling = true;
 
   try {
@@ -77,17 +100,18 @@ export async function pollAgent(view, cx) {
     const executionFinished = Boolean(active.execution?.sawWorking || turnAdvanced);
     const timedOutBeforeStart = Boolean(active.execution &&
       Date.now() - active.execution.submittedAt > 30000 && !executionFinished);
-    if (agentStatus === "idle" && executionFinished && active.status === "In Progress") {
+    if (isVisibleQueue() && agentStatus === "idle" && executionFinished && active.status === "In Progress") {
       view.processingMessage = "Confirmando a resposta final do agente…";
       cx.notify();
     }
-    const readProgress = agentStatus === "working" && Date.now() - view.lastProgressReadAt >= 1000;
+    const lastProgressReadAt = view.lastProgressReadAtByAgent[agentId] ?? 0;
+    const readProgress = agentStatus === "working" && Date.now() - lastProgressReadAt >= 1000;
     const shouldReadOutput = agentStatus === "blocked" || agentStatus === "error" || readProgress ||
       (agentStatus === "idle" && (executionFinished || !active.execution || timedOutBeforeStart));
     const output = shouldReadOutput
       ? await hc(["read", terminal.address, "--lines", "120"])
       : { stdout: "" };
-    if (readProgress) view.lastProgressReadAt = Date.now();
+    if (readProgress) view.lastProgressReadAtByAgent[agentId] = Date.now();
 
     let changed = false;
     /** @type {import("../queue/task-types.js").Task | null} */
@@ -168,23 +192,29 @@ export async function pollAgent(view, cx) {
       }
     }
     if (changed) {
-      view.processingMessage = active.status === "Done"
-        ? "Salvando conclusão e atualizando a fila…"
-        : "Salvando progresso da tarefa…";
-      cx.notify();
-      await view.save(cx);
+      if (isVisibleQueue()) {
+        view.processingMessage = active.status === "Done"
+          ? "Salvando conclusão e atualizando a fila…"
+          : "Salvando progresso da tarefa…";
+        cx.notify();
+      }
+      await view.save(cx, isVisibleQueue());
     }
     if (taskToAutoStart) {
-      view.processingMessage = "Preparando a próxima tarefa…";
-      cx.notify();
-      view.approve(taskToAutoStart, cx, true);
+      if (isVisibleQueue()) {
+        view.processingMessage = "Preparando a próxima tarefa…";
+        cx.notify();
+      }
+      view.approve(taskToAutoStart, cx, true, agentId);
     }
   } catch (error) {
-    view.error = `Não foi possível ler atualizações do agente: ${errorMessage(error)}`;
-    cx.notify();
+    if (isVisibleQueue()) {
+      view.error = `Não foi possível ler atualizações do agente: ${errorMessage(error)}`;
+      cx.notify();
+    }
   } finally {
     view.polling = false;
-    if (view.processingMessage) {
+    if (isVisibleQueue() && view.processingMessage) {
       view.processingMessage = "";
       cx.notify();
     }
