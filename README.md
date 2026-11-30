@@ -6,6 +6,7 @@ Mod nativo do Herdr para manter filas independentes por terminal de agente, apro
 
 - Herdr Desktop com `herdr-app` e `hc` disponíveis no `PATH`.
 - Um agente reconhecido pelo Herdr. Ele só recebe uma mensagem quando você aprova a execução da tarefa.
+- Git instalado e disponível no ambiente do agente para usar as opções de Commit e Push.
 
 Não há dependências externas. O layout `task-queue` mantém a interface do Herdr e encaixa a fila em um painel fixo à direita. Os dados ficam junto ao mod instalado em `~/.config/herdr-app/mods/task-queue-herdr/.task-queue-herdr.json`. O arquivo oculto é criado no primeiro salvamento.
 
@@ -56,7 +57,7 @@ Depois de copiar os itens, valide o mod e selecione o layout novo. No Windows Po
 
 ```powershell
 herdr-app check "$env:USERPROFILE\.config\herdr-app\mods\task-queue-herdr"
-herdr-app --% do layout.switch {\"name\":\"task-queue\"}
+herdr-app --% do layout.switch {"name":"task-queue"}
 ```
 
 O comando `mod.open` abre uma janela flutuante; não o use para mostrar o painel fixo. Se preferir, pressione `Ctrl+Shift+L` no Herdr para alternar layouts até `task-queue`.
@@ -72,11 +73,11 @@ O layout `task-queue` conserva a barra lateral, as abas, os terminais e a barra 
 
 ## Uso
 
-As opções Git também aparecem como ícones no canto inferior direito dos cartões. É possível alterná-las antes de a tarefa ficar Ready; ativar Push também ativa Commit, e desativar Commit desativa Push. Em Entregues, os ícones registram as opções usadas e ficam somente para consulta.
+As opções Git aparecem como ícones no canto inferior direito dos cartões da fila. Clique nos símbolos de Commit e Push para alterná-los antes de a tarefa ficar Ready; ativar Push também ativa Commit, e desativar Commit desativa Push. As opções ficam desativadas quando o projeto não tem repositório Git ou remote origin correspondente. Em Entregues, os ícones registram as opções usadas e ficam somente para consulta.
 
 1. Selecione um agente reconhecido pelo Herdr. A fila acompanha o agente selecionado; os botões no cabeçalho também permitem trocar de agente. Cada terminal tem uma fila independente.
 2. Clique em **+ Nova tarefa**. Informe título e Prompt. Commit fica disponível em repositórios Git. Push só fica disponível quando existe origin e, ao ativá-lo, Commit também é ativado.
-3. Reordene os itens da seção **Fila** arrastando-os ou usando as setas nos detalhes. A lista ordenada define a prioridade. O botão **×** abre uma confirmação; ao confirmar, remove permanentemente só aquela tarefa. Clique no X novamente ou em **Cancelar** para fechar a confirmação.
+3. Reordene os itens da seção **Fila** arrastando-os. Durante o arrasto, o cartão de origem fica atenuado e a posição de destino é destacada. A ordem da lista define a prioridade. O botão **×** abre uma confirmação; ao confirmar, remove permanentemente só aquela tarefa. Clique no X novamente ou em **Cancelar** para fechar a confirmação.
 4. Clique em **Iniciar fila**. Com a fila parada, as tarefas ficam no estado padrão Queued (idle, sem indicador colorido). Ao iniciar ou retomar, todas as tarefas pendentes passam para Waiting (laranja). Aprovar uma tarefa muda seu estado para Ready (verde) e a move para o grupo do topo na ordem dos cliques; se não houver execução em andamento, a primeira Ready começa imediatamente. As próximas aprovadas começam uma por vez quando a tarefa atual termina.
 5. Depois de aprovar, a tarefa aparece em **Agora**. O painel mostra o estado do agente e as mensagens de processamento. Expanda uma tarefa na fila ou em Entregues para consultar o Prompt.
 6. O mod acompanha o estado do terminal e detecta o fim do turno para concluir a tarefa e avançar a fila. O painel informa quando está lendo a resposta, salvando o estado ou preparando a próxima tarefa. Se o agente não confirmar o início em 30 segundos, a tarefa passa a Blocked.
