@@ -30,6 +30,8 @@ task-queue-herdr/
 ├── main.js
 ├── mod.json
 ├── jsconfig.json
+├── icons/
+│   └── ícones SVG da interface
 ├── agent/
 │   └── agent-bridge.js
 ├── controller/

@@ -27,11 +27,27 @@ export function button(label, action, cx, primary = false, disabled = false) {
     .child(label);
 }
 
+/** @param {string} icon @param {string} label @param {(cx: any) => void} action @param {any} cx @param {boolean} [primary] @param {boolean} [disabled] */
+function iconButton(icon, label, action, cx, primary = false, disabled = false) {
+  const t = /** @type {Record<string, any>} */ (theme());
+  return div().w(34).h(34).rounded(7).items_center().justify_center()
+    .text_color(primary ? t.accent : t.muted)
+    .when(disabled, (el) => el.opacity(0.4))
+    .hover((el) => el.text_color(t.accent))
+    .tooltip(label)
+    .on_click((_event, ctx) => { if (!disabled) action(ctx); })
+    .child(svg(`mods/task-queue-herdr/icons/${icon}.svg`).size(17));
+}
+
 /** @param {any} view @param {"gitCommit" | "gitPush"} option @param {string} label @param {string} help @param {boolean} checked @param {boolean} disabled @param {any} cx */
 function taskOption(view, option, label, help, checked, disabled, cx) {
   const t = /** @type {Record<string, any>} */ (theme());
   return h_flex().gap(8).items_start()
-    .child(button(checked ? "☑" : "□", (ctx) => { view.toggleTaskOption(option); ctx.notify(); }, cx, false, disabled))
+    .child(iconButton(
+      checked ? "checkbox-checked" : "checkbox",
+      `${checked ? "Desativar" : "Ativar"}: ${label}`,
+      (ctx) => { view.toggleTaskOption(option); ctx.notify(); }, cx, false, disabled,
+    ))
     .child(v_flex().flex_1().min_w(0).gap(2)
       .child(wrappedText(label, disabled ? t.muted : t.foreground))
       .child(wrappedText(help, t.muted, 10)));
@@ -118,32 +134,33 @@ function taskRow(view, task, index, cx, t) {
   const isWaiting = task.status === "Waiting" || task.status === "Queued";
   const canRemove = isWaiting && view.confirmRemoveTaskId === task.id;
   const canEditPrompt = view.canEditPrompt(task);
-  const status = task.status === "Blocked" ? "⚠ Bloqueada"
-    : task.status === "Awaiting Approval" ? "◉ Decisão necessária"
+  const status = task.status === "Blocked" ? "Bloqueada"
+    : task.status === "Awaiting Approval" ? "Decisão necessária"
     : task.status === "Ready" ? "Aprovada"
     : task.status === "Waiting" ? "Aguardando autorização"
     : "";
   const statusTint = statusColor(task) ?? t.muted;
   const action = isReady || isWaiting
-    ? button(isReady ? "✓" : "Autorizar", (ctx) => view.toggleApproval(task, ctx), cx, isWaiting)
+    ? iconButton(isReady ? "check" : "play", isReady ? "Remover aprovação" : "Autorizar execução",
+      (ctx) => view.toggleApproval(task, ctx), cx, isWaiting)
     : task.status === "Awaiting Approval"
-      ? button("Continuar", (ctx) => view.continueTask(task, ctx), cx, true)
+      ? iconButton("arrow-right", "Continuar tarefa", (ctx) => view.continueTask(task, ctx), cx, true)
       : null;
   const taskHeader = h_flex().items_center().gap(7)
-    .child(div().text_size(12).text_color(t.dim).child("⋮⋮"))
+    .child(svg("mods/task-queue-herdr/icons/grip.svg").size(14).text_color(t.dim))
     .child(v_flex().flex_1().min_w(0).gap(3)
       .on_click((_event, ctx) => { view.expanded = view.expanded === task.id ? null : task.id; ctx.notify(); })
       .child(wrappedText(task.title, isReady ? "#22c55e" : t.foreground))
       .when(Boolean(status), (el) => el.child(wrappedText(status, statusTint, 10))))
     .when(Boolean(action), (row) => row.child(action))
-    .when(isWaiting, (row) => row.child(button("×", (ctx) => view.requestRemoveTask(task, ctx), cx)));
+    .when(isWaiting, (row) => row.child(iconButton("close", "Remover tarefa", (ctx) => view.requestRemoveTask(task, ctx), cx)));
   const details = v_flex().min_w(0).pt(7).gap(7)
     .child(div().text_size(11).font_semibold().text_color(t.dim).child("PROMPT"))
     .child(taskPromptBlock(view, task, cx, t, canEditPrompt))
     .when(Boolean(task.approvalReason), (el) => el.child(wrappedText(task.approvalReason, t.accent)))
     .when(canRemove, (el) => el.child(h_flex().gap(6)
-      .child(button("Remover tarefa", (ctx) => view.removeQueuedTask(task, ctx), cx, true))
-      .child(button("Manter", (ctx) => view.requestRemoveTask(task, ctx), cx))));
+      .child(iconButton("trash", "Confirmar remoção", (ctx) => view.removeQueuedTask(task, ctx), cx, true))
+      .child(iconButton("close", "Manter tarefa", (ctx) => view.requestRemoveTask(task, ctx), cx))));
   return v_flex().id(`task-${task.id}`).p(10).gap(4).rounded(8)
     .bg(t.background).border(1).border_color(t.border)
     .on_mouse_down("left", () => { view.dragIndex = index; view.dragTargetIndex = index; })
@@ -167,7 +184,7 @@ function deliveredRow(view, task, cx, t) {
   return h_flex().id(`delivered-${task.id}`).items_start().gap(8).p(9).rounded(7).bg(t.background)
     .min_w(0)
     .child(summary)
-    .child(button("×", (ctx) => view.removeDeliveredTask(task, ctx), cx));
+    .child(iconButton("close", "Remover tarefa entregue", (ctx) => view.removeDeliveredTask(task, ctx), cx));
 }
 
 /** @param {any} view @param {any} cx */
@@ -211,20 +228,15 @@ export function renderPanel(view, cx) {
     const iconIsTinted = agent.program?.tint ?? false;
     const icon = iconPath
       ? iconIsTinted
-        ? svg(iconPath).size(17).text_color(active ? agentColor : t.muted)
-        : image(iconPath).size(17).opacity(active ? 1 : 0.42)
-      : div().text_size(11).font_semibold().text_color(active ? agentColor : t.muted)
+        ? svg(iconPath).size(18).text_color(active ? agentColor : t.muted)
+        : image(iconPath).size(18).opacity(active ? 1 : 0.35)
+      : div().text_size(12).font_semibold().text_color(active ? agentColor : t.muted)
         .child((name || "?").slice(0, 1).toUpperCase());
-    const iconTile = h_flex().w(30).h(30).rounded(7).items_center().justify_center()
-      .bg(t.selected)
-      .border(1).border_color(active ? agentColor : t.border)
-      .child(icon);
-    return div().id(`agent-${address}`).p(2).rounded(8)
-      .bg(active ? t.selected : t.background)
-      .border(1).border_color(active ? agentColor : t.border)
+    return div().id(`agent-${address}`).w(34).h(34).rounded(7).items_center().justify_center()
+      .cursor_pointer()
       .tooltip(name)
       .on_click((_event, ctx) => { view.agentId = address; ctx.notify(); })
-      .child(iconTile);
+      .child(icon);
   }));
 
   const nowControls = h_flex().items_center().justify_between().gap(8).min_w(0)
@@ -234,12 +246,13 @@ export function renderPanel(view, cx) {
       .when(Boolean(now), (el) => el.child(wrappedText(
         nowStatus + " | " + (selectedTerminal?.name ?? queue.agentId ?? "agente"), nowColor,
       ))))
-    .when(current?.status === "In Progress", (row) => row.child(button(
-      view.cancelingTaskId === current.id ? "Cancelando…" : "×",
+    .when(current?.status === "In Progress", (row) => row.child(iconButton(
+      "close",
+      view.cancelingTaskId === current.id ? "Cancelando tarefa" : "Cancelar tarefa",
       (ctx) => view.cancelActiveTask(current, ctx), cx, false, Boolean(view.cancelingTaskId),
     )))
-    .when(current?.status === "Blocked", (row) => row.child(button(
-      "Retomar tarefa", (ctx) => view.resumeBlockedTask(current, ctx), cx, true,
+    .when(current?.status === "Blocked", (row) => row.child(iconButton(
+      "play", "Retomar tarefa", (ctx) => view.resumeBlockedTask(current, ctx), cx, true,
     )));
 
   const nowDetails = current && view.nowExpanded ? v_flex().min_w(0).pt(8).gap(7)
@@ -259,8 +272,8 @@ export function renderPanel(view, cx) {
     .when(Boolean(nowDetails), (el) => el.child(nowDetails));
 
   const queueControls = h_flex().gap(7).flex_wrap()
-    .child(button("＋ Tarefa", (ctx) => view.openNewTask(ctx), cx, true))
-    .child(button(queue.running ? "⏸ Parar" : "▶ Retomar",
+    .child(iconButton("plus", "Nova tarefa", (ctx) => view.openNewTask(ctx), cx, true))
+    .child(iconButton(queue.running ? "pause" : "play", queue.running ? "Parar fila" : "Retomar fila",
       (ctx) => queue.running ? view.stopQueue(ctx) : view.startQueue(ctx), cx));
   const queueHeader = h_flex().items_center().justify_between().flex_wrap().gap(7).p(9).rounded(8)
     .bg(t.background).border(1).border_color(t.border)
