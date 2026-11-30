@@ -72,6 +72,26 @@ export function renderNewTask(view, cx) {
     .when(Boolean(view.error), (el) => el.child(wrappedText(view.error, t.blocked)));
 }
 
+/** @param {any} view @param {any} cx */
+export function renderEditPrompt(view, cx) {
+  const t = /** @type {Record<string, any>} */ (theme());
+  const actions = h_flex().justify_end().gap(8)
+    .child(button("Cancelar", () => closeOverlay(view.overlayId), cx))
+    .child(button("Salvar prompt", (ctx) => view.submitPromptEdit(ctx), cx, true));
+
+  return v_flex().id("edit-task-prompt-dialog").size_full()
+    .bg(t.surface).p(18).gap(12)
+    .child(v_flex().gap(4).p(12).rounded(9).bg(t.background).border(1).border_color(activeAgentAccent(view, t))
+      .child(div().text_size(18).font_semibold().text_color(t.foreground).child("Editar prompt"))
+      .child(wrappedText(view.dialogTaskTitle, t.muted)))
+    .child(v_flex().flex_1().min_w(0).gap(6)
+      .child(div().text_size(11).font_semibold().text_color(t.dim).child("PROMPT DA TAREFA"))
+      .child(Textarea.new(view.prompt).flex_1().min_w(0).p(10).bg(t.input)
+        .text_color(t.foreground).rounded(6).border(1).border_color(t.border)))
+    .child(actions)
+    .when(Boolean(view.error), (el) => el.child(wrappedText(view.error, t.blocked)));
+}
+
 /** @param {import("../queue/task-types.js").Task} task */
 function statusColor(task) {
   if (task.status === "Ready") return "#22c55e";
@@ -81,11 +101,23 @@ function statusColor(task) {
   return null;
 }
 
+/** @param {any} view @param {import("../queue/task-types.js").Task} task @param {any} cx @param {any} t @param {boolean} [editable] */
+function taskPromptBlock(view, task, cx, t, editable = false) {
+  return v_flex().min_w(0).max_h(150).overflow_y_scrollbar().gap(6).p(8).rounded(6)
+    .bg(t.surface).border(1).border_color(editable ? t.accent : t.border)
+    .when(editable, (el) => el.cursor_pointer()
+      .tooltip("Clique para editar o prompt")
+      .on_click((_event, ctx) => view.openEditPrompt(task, ctx)))
+    .child(wrappedText(task.prompt, t.foreground))
+    .when(editable, (el) => el.child(wrappedText("Clique para editar", t.muted, 10)));
+}
+
 /** @param {any} view @param {import("../queue/task-types.js").Task} task @param {number} index @param {any} cx @param {any} t */
 function taskRow(view, task, index, cx, t) {
   const isReady = task.status === "Ready";
   const isWaiting = task.status === "Waiting" || task.status === "Queued";
   const canRemove = isWaiting && view.confirmRemoveTaskId === task.id;
+  const canEditPrompt = view.canEditPrompt(task);
   const status = task.status === "Blocked" ? "⚠ Bloqueada"
     : task.status === "Awaiting Approval" ? "◉ Decisão necessária"
     : task.status === "Ready" ? "Aprovada"
@@ -107,7 +139,7 @@ function taskRow(view, task, index, cx, t) {
     .when(isWaiting, (row) => row.child(button("×", (ctx) => view.requestRemoveTask(task, ctx), cx)));
   const details = v_flex().min_w(0).pt(7).gap(7)
     .child(div().text_size(11).font_semibold().text_color(t.dim).child("PROMPT"))
-    .child(wrappedText(task.prompt, t.foreground))
+    .child(taskPromptBlock(view, task, cx, t, canEditPrompt))
     .when(Boolean(task.approvalReason), (el) => el.child(wrappedText(task.approvalReason, t.accent)))
     .when(canRemove, (el) => el.child(h_flex().gap(6)
       .child(button("Remover tarefa", (ctx) => view.removeQueuedTask(task, ctx), cx, true))
@@ -125,7 +157,7 @@ function taskRow(view, task, index, cx, t) {
 function deliveredRow(view, task, cx, t) {
   const details = v_flex().min_w(0).pt(7).gap(7)
     .child(div().text_size(11).font_semibold().text_color(t.dim).child("PROMPT"))
-    .child(wrappedText(task.prompt, t.foreground));
+    .child(taskPromptBlock(view, task, cx, t));
   const summary = v_flex().flex_1().min_w(0).gap(4)
     .on_click((_event, ctx) => { view.expanded = view.expanded === task.id ? null : task.id; ctx.notify(); })
     .child(wrappedText(task.title, t.foreground))

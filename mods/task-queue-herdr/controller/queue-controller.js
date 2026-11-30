@@ -30,7 +30,7 @@ import {
   taskPrompt,
 } from "../queue/task-model.js";
 import { loadQueue, queueDataPath, saveQueue } from "../storage/queue-storage.js";
-import { renderNewTask, renderPanel } from "../ui/queue-view.js";
+import { renderEditPrompt, renderNewTask, renderPanel } from "../ui/queue-view.js";
 
 const DATA_PATH = queueDataPath(appHome());
 const NEW_TASK_DRAFT_KEY = "task-queue-herdr:new-task-draft";
@@ -42,10 +42,14 @@ function errorMessage(error) {
 }
 
 export default class TaskQueueController {
-  /** @type {"panel" | "new-task"} */
+  /** @type {"panel" | "new-task" | "edit-prompt"} */
   mode = "panel";
   /** @type {string | null} */
   dialogAgentId = null;
+  /** @type {string | null} */
+  dialogTaskId = null;
+  /** @type {string} */
+  dialogTaskTitle = "";
   /** @type {string | null} */
   overlayId = null;
   /** @type {import("../queue/task-types.js").QueueStore} */
@@ -93,8 +97,12 @@ export default class TaskQueueController {
   /** @param {any} _props @param {any} cx */
   init(_props, cx) {
     const initialProps = _props ?? props() ?? {};
-    this.mode = initialProps.mode === "new-task" ? "new-task" : "panel";
+    this.mode = initialProps.mode === "new-task" || initialProps.mode === "edit-prompt"
+      ? initialProps.mode
+      : "panel";
     this.dialogAgentId = initialProps.agentId ?? null;
+    this.dialogTaskId = initialProps.taskId ?? null;
+    this.dialogTaskTitle = initialProps.taskTitle ?? "";
     this.overlayId = props()?.overlay ?? initialProps.overlay ?? null;
     this.store = emptyStore();
     this.snapshot = null;
@@ -118,6 +126,7 @@ export default class TaskQueueController {
     this.error = "";
     this.title = InputState.new({ placeholder: "Nome curto da tarefa" });
     this.prompt = TextareaState.new({
+      value: initialProps.prompt ?? "",
       placeholder: "Descreva o resultado esperado, o contexto relevante e os limites do trabalho.",
       rows: 5,
     });
@@ -264,12 +273,25 @@ export default class TaskQueueController {
 
   /** @param {any} cx */
   async consumeNewTaskDraft(cx) {
-    /** @type {{ requestId?: string, agentId?: string, title?: string, prompt?: string, options?: import("../queue/task-types.js").TaskOptions } | null} */
+    /** @type {{ requestId?: string, action?: string, agentId?: string, taskId?: string, title?: string, prompt?: string, options?: import("../queue/task-types.js").TaskOptions } | null} */
     const draft = /** @type {any} */ (shared(NEW_TASK_DRAFT_KEY));
-    if (!draft?.requestId || !draft.agentId || !draft.title || !draft.prompt ||
-        draft.requestId === this.lastDraftId) return;
+    if (!draft?.requestId || !draft.prompt?.trim() || draft.requestId === this.lastDraftId) return;
     this.lastDraftId = draft.requestId;
     setShared(NEW_TASK_DRAFT_KEY, null);
+    if (draft.action === "edit-prompt") {
+      const queue = this.queue(draft.agentId ?? null);
+      const task = queue.tasks.find((entry) => entry.id === draft.taskId);
+      if (!task || !this.canEditPrompt(task)) {
+        this.error = "Este prompt não pode mais ser editado porque a tarefa já foi aprovada ou começou.";
+        cx.notify();
+        return;
+      }
+      task.prompt = draft.prompt.trim();
+      this.error = "";
+      await this.save(cx);
+      return;
+    }
+    if (!draft.agentId || !draft.title?.trim()) return;
     await this.createTask(cx, {
       agentId: draft.agentId,
       title: draft.title,
@@ -294,6 +316,29 @@ export default class TaskQueueController {
     });
   }
 
+  /** @param {import("../queue/task-types.js").Task} task */
+  canEditPrompt(task) {
+    return !task.approved && (task.status === "Queued" || task.status === "Waiting");
+  }
+
+  /** @param {import("../queue/task-types.js").Task} task @param {any} cx */
+  openEditPrompt(task, cx) {
+    if (!this.canEditPrompt(task)) return;
+    openOverlay({
+      mod: "task-queue-herdr",
+      props: {
+        mode: "edit-prompt",
+        agentId: this.agentId,
+        taskId: task.id,
+        taskTitle: task.title,
+        prompt: task.prompt,
+      },
+      kind: "dialog",
+      width: 560,
+      height: 520,
+    });
+  }
+
   /** @param {any} cx */
   submitNewTask(cx) {
     const title = this.title.value().trim();
@@ -305,6 +350,21 @@ export default class TaskQueueController {
       title,
       prompt,
       options: { ...this.taskOptions },
+    });
+    run(`task-queue-herdr.${CREATE_TASK_COMMAND}`);
+    closeOverlay(this.overlayId);
+  }
+
+  /** @param {any} cx */
+  submitPromptEdit(cx) {
+    const prompt = this.prompt.value().trim();
+    if (!prompt || !this.dialogAgentId || !this.dialogTaskId) return;
+    setShared(NEW_TASK_DRAFT_KEY, {
+      requestId: `edit-${Date.now()}`,
+      action: "edit-prompt",
+      agentId: this.dialogAgentId,
+      taskId: this.dialogTaskId,
+      prompt,
     });
     run(`task-queue-herdr.${CREATE_TASK_COMMAND}`);
     closeOverlay(this.overlayId);
@@ -682,7 +742,9 @@ export default class TaskQueueController {
 
   /** @param {any} cx */
   render(cx) {
-    return this.mode === "new-task" ? renderNewTask(this, cx) : renderPanel(this, cx);
+    if (this.mode === "new-task") return renderNewTask(this, cx);
+    if (this.mode === "edit-prompt") return renderEditPrompt(this, cx);
+    return renderPanel(this, cx);
   }
 }
 
