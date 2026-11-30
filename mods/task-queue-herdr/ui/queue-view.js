@@ -242,7 +242,6 @@ export function renderPanel(view, cx) {
 
   const nowControls = h_flex().items_center().justify_between().gap(8).min_w(0)
     .child(v_flex().flex_1().min_w(0).gap(3)
-      .on_click((_event, ctx) => { view.nowExpanded = !view.nowExpanded; ctx.notify(); })
       .child(wrappedText(now?.title ?? "Nenhuma tarefa em execução", t.foreground))
       .when(Boolean(now), (el) => el.child(wrappedText(
         nowStatus + " | " + (selectedTerminal?.name ?? queue.agentId ?? "agente"), nowColor,
@@ -256,10 +255,6 @@ export function renderPanel(view, cx) {
       "play", "Retomar tarefa", (ctx) => view.resumeBlockedTask(current, ctx), cx, true,
     )));
 
-  const nowDetails = current && view.nowExpanded ? v_flex().min_w(0).pt(8).gap(7)
-    .when(current.waitingForCommandApproval, (el) => el.child(wrappedText(current.blockReason, t.accent)))
-    : null;
-
   const nowSection = v_flex().p(9).gap(6).rounded(8).bg(t.background).border(1)
     .border_color(current ? agentAccent : t.border)
     .child(h_flex().items_center().gap(7)
@@ -269,8 +264,7 @@ export function renderPanel(view, cx) {
     .child(nowControls)
     .when(Boolean(loadingMessage), (el) => el.child(h_flex().gap(7).items_center().min_w(0)
       .child(div().text_size(17).text_color(agentAccent).child(spinner))
-      .child(wrappedText(loadingMessage, agentAccent))))
-    .when(Boolean(nowDetails), (el) => el.child(nowDetails));
+      .child(wrappedText(loadingMessage, agentAccent))));
 
   const queueControls = h_flex().gap(7).flex_wrap()
     .child(iconButton("plus", "Nova tarefa", (ctx) => view.openNewTask(ctx), cx, true))

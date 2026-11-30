@@ -65,7 +65,6 @@ export default class TaskQueueController {
   expanded = null;
   /** @type {string | null} */
   confirmRemoveTaskId = null;
-  nowExpanded = false;
   /** @type {number | null} */
   dragIndex = null;
   /** @type {number | null} */
@@ -116,7 +115,6 @@ export default class TaskQueueController {
     this.lastFocusedAgent = focused()?.agent ?? null;
     this.expanded = null;
     this.confirmRemoveTaskId = null;
-    this.nowExpanded = false;
     this.dragIndex = null;
     this.dragTargetIndex = null;
     this.busy = false;
@@ -225,7 +223,6 @@ export default class TaskQueueController {
     this.agentId = focusedAgent;
     this.expanded = null;
     this.confirmRemoveTaskId = null;
-    this.nowExpanded = false;
     this.processingMessage = "";
     cx.notify();
   }
