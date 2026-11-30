@@ -60,6 +60,7 @@ export async function submitAgentPrompt(terminal, prompt, isCancelled = () => fa
 /** @param {any} view @param {any} cx */
 export async function pollAgent(view, cx) {
   if (view.busy || view.sendingTaskId || view.cancelingTaskId || view.polling) return;
+  /** @type {AgentQueue[]} */
   const queues = Object.values(view.store.queues);
   const readyQueue = queues.find((queue) => queue.running &&
     !queue.tasks.some((task) => task.status === "In Progress" || task.status === "Blocked" || task.status === "Awaiting Approval") &&

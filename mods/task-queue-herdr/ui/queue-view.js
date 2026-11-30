@@ -10,7 +10,7 @@ function activeAgentAccent(view, t) {
   return agent?.program?.color || terminal?.program?.color || t.accent;
 }
 
-/** @param {string | null | undefined} value @param {string} color @param {number} [size] */
+/** @param {string | null | undefined} value @param {`#${string}`} color @param {number} [size] */
 function wrappedText(value, color, size = 12) {
   return div().min_w(0).text_size(size).text_color(color).whitespace_normal().child(value ?? "");
 }
@@ -190,6 +190,7 @@ function deliveredRow(view, task, cx, t) {
 /** @param {any} view @param {any} cx */
 export function renderPanel(view, cx) {
   const t = /** @type {Record<string, any>} */ (theme());
+  /** @type {import("../queue/task-types.js").AgentQueue} */
   const queue = view.queue();
   const current = currentTask(queue);
   const sending = queue.tasks.find((task) => task.id === view.sendingTaskId) ?? null;
