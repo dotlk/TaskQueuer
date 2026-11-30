@@ -127,7 +127,8 @@ function statusColor(task) {
 
 /** @param {any} view @param {import("../queue/task-types.js").Task} task @param {any} cx @param {any} t @param {boolean} [editable] */
 function taskPromptBlock(view, task, cx, t, editable = false) {
-  return v_flex().min_w(0).max_h(130).overflow_y_scrollbar().gap(6).p(7).rounded(6)
+  return v_flex().id(`task-prompt-${task.id}`).min_w(0)
+    .max_h(170).overflow_y_scrollbar().gap(6).p(7).rounded(6)
     .bg(t.surface).border(1).border_color(editable ? t.accent : t.border)
     .when(editable, (el) => el.cursor_pointer()
       .tooltip("Clique para editar o prompt")
