@@ -10,6 +10,14 @@ function activeAgentAccent(view, t) {
   return agent?.program?.color || terminal?.program?.color || t.accent;
 }
 
+/** @param {any} view @param {Record<string, any>} t */
+function activeTerminalBorder(view, t) {
+  const activeAgent = agents().find((candidate) => candidate.address === view.agentId);
+  const terminalIsFocused = Boolean(view.agentId &&
+    (activeAgent?.focused || focused()?.agent === view.agentId));
+  return terminalIsFocused ? t.accent : t.border;
+}
+
 /** @param {string | null | undefined} value @param {`#${string}`} color @param {number} [size] */
 function wrappedText(value, color, size = 12) {
   return div().min_w(0).text_size(size).text_color(color).whitespace_normal().child(value ?? "");
@@ -225,6 +233,7 @@ export function renderPanel(view, cx) {
   });
   const selectedAgent = agentList.find((agent) => agent.address === view.agentId);
   const agentAccent = selectedAgent?.program?.color || activeAgentAccent(view, t);
+  const terminalBorder = activeTerminalBorder(view, t);
   const spinner = ["◴", "◷", "◶", "◵"][view.loadingFrame % 4];
   const loadingMessage = view.cancelPendingApprovalId ? "Cancelando aprovação…"
     : view.cancelingTaskId ? "Interrompendo a tarefa…"
@@ -305,7 +314,7 @@ export function renderPanel(view, cx) {
     .child(agentButtons);
 
   return v_flex().id("task-queue-root").size_full().overflow_y_scrollbar()
-    .bg(t.canvas).border(1).border_color(agentAccent).rounded(8).p(8).gap(7)
+    .bg(t.canvas).border(1).border_color(terminalBorder).rounded(8).p(8).gap(7)
     .child(titleBar)
     .child(nowSection)
     .child(queueHeader)
