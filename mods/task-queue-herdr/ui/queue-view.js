@@ -30,13 +30,13 @@ export function button(label, action, cx, primary = false, disabled = false) {
 /** @param {string} icon @param {string} label @param {(cx: any) => void} action @param {any} cx @param {boolean} [primary] @param {boolean} [disabled] */
 function iconButton(icon, label, action, cx, primary = false, disabled = false) {
   const t = /** @type {Record<string, any>} */ (theme());
-  return div().w(34).h(34).rounded(7).items_center().justify_center()
+  return div().w(30).h(30).rounded(6).items_center().justify_center()
     .text_color(primary ? t.accent : t.muted)
     .when(disabled, (el) => el.opacity(0.4))
     .hover((el) => el.text_color(t.accent))
     .tooltip(label)
     .on_click((_event, ctx) => { if (!disabled) action(ctx); })
-    .child(svg(`mods/task-queue-herdr/icons/${icon}.svg`).size(17));
+    .child(svg(`mods/task-queue-herdr/icons/${icon}.svg`).size(16));
 }
 
 /** @param {any} view @param {"gitCommit" | "gitPush"} option @param {string} label @param {string} help @param {boolean} checked @param {boolean} disabled @param {any} cx */
@@ -119,7 +119,7 @@ function statusColor(task) {
 
 /** @param {any} view @param {import("../queue/task-types.js").Task} task @param {any} cx @param {any} t @param {boolean} [editable] */
 function taskPromptBlock(view, task, cx, t, editable = false) {
-  return v_flex().min_w(0).max_h(150).overflow_y_scrollbar().gap(6).p(8).rounded(6)
+  return v_flex().min_w(0).max_h(130).overflow_y_scrollbar().gap(6).p(7).rounded(6)
     .bg(t.surface).border(1).border_color(editable ? t.accent : t.border)
     .when(editable, (el) => el.cursor_pointer()
       .tooltip("Clique para editar o prompt")
@@ -161,7 +161,7 @@ function taskRow(view, task, index, cx, t) {
     .when(canRemove, (el) => el.child(h_flex().gap(6)
       .child(iconButton("trash", "Confirmar remoção", (ctx) => view.removeQueuedTask(task, ctx), cx, true))
       .child(iconButton("close", "Manter tarefa", (ctx) => view.requestRemoveTask(task, ctx), cx))));
-  return v_flex().id(`task-${task.id}`).p(10).gap(4).rounded(8)
+  return v_flex().id(`task-${task.id}`).p(8).gap(4).rounded(7)
     .bg(t.background).border(1).border_color(t.border)
     .on_mouse_down("left", () => { view.dragIndex = index; view.dragTargetIndex = index; })
     .on_hover((hovered) => { if (hovered && view.dragIndex !== null) view.dragTargetIndex = index; })
@@ -181,7 +181,7 @@ function deliveredRow(view, task, cx, t) {
     .child(wrappedText(task.summary || "Sem resumo de entrega.", t.muted))
     .when(view.expanded === task.id, (el) => el.child(details));
 
-  return h_flex().id(`delivered-${task.id}`).items_start().gap(8).p(9).rounded(7).bg(t.background)
+  return h_flex().id(`delivered-${task.id}`).items_start().gap(7).p(8).rounded(7).bg(t.background)
     .min_w(0)
     .child(summary)
     .child(iconButton("close", "Remover tarefa entregue", (ctx) => view.removeDeliveredTask(task, ctx), cx));
@@ -219,7 +219,7 @@ export function renderPanel(view, cx) {
   const nowStatus = now?.waitingForCommandApproval ? "Aguardando comando" : now?.status ?? "";
   const nowColor = now?.waitingForCommandApproval ? "#f59e0b" : now ? statusColor(now) ?? t.muted : t.muted;
 
-  const agentButtons = h_flex().gap(6).flex_wrap().children(candidates.map((agent) => {
+  const agentButtons = h_flex().gap(4).flex_wrap().children(candidates.map((agent) => {
     const address = agent.address;
     const name = agent.name || agent.program?.name || address;
     const active = address === view.agentId;
@@ -228,11 +228,11 @@ export function renderPanel(view, cx) {
     const iconIsTinted = agent.program?.tint ?? false;
     const icon = iconPath
       ? iconIsTinted
-        ? svg(iconPath).size(18).text_color(active ? agentColor : t.muted)
-        : image(iconPath).size(18).opacity(active ? 1 : 0.35)
+        ? svg(iconPath).size(16).text_color(active ? agentColor : t.muted)
+        : image(iconPath).size(16).opacity(active ? 1 : 0.35)
       : div().text_size(12).font_semibold().text_color(active ? agentColor : t.muted)
         .child((name || "?").slice(0, 1).toUpperCase());
-    return div().id(`agent-${address}`).w(34).h(34).rounded(7).items_center().justify_center()
+    return div().id(`agent-${address}`).w(30).h(30).rounded(6).items_center().justify_center()
       .cursor_pointer()
       .tooltip(name)
       .on_click((_event, ctx) => { view.agentId = address; ctx.notify(); })
@@ -259,12 +259,12 @@ export function renderPanel(view, cx) {
     .when(current.waitingForCommandApproval, (el) => el.child(wrappedText(current.blockReason, t.accent)))
     : null;
 
-  const nowSection = v_flex().p(12).gap(8).rounded(9).bg(t.background).border(1)
+  const nowSection = v_flex().p(9).gap(6).rounded(8).bg(t.background).border(1)
     .border_color(current ? agentAccent : t.border)
     .child(h_flex().items_center().gap(7)
       .child(div().w(6).h(6).rounded(3).bg(current ? agentAccent : t.dim))
-      .child(div().text_size(11).font_semibold().text_color(t.dim).child("AGORA"))
-      .child(div().text_size(10).text_color(t.muted).child("/ EXECUÇÃO ATUAL")))
+      .child(div().text_size(10).font_semibold().text_color(t.dim).child("AGORA"))
+      .child(div().text_size(9).text_color(t.muted).child("/ EXECUÇÃO ATUAL")))
     .child(nowControls)
     .when(Boolean(loadingMessage), (el) => el.child(h_flex().gap(7).items_center().min_w(0)
       .child(div().text_size(17).text_color(agentAccent).child(spinner))
@@ -275,38 +275,28 @@ export function renderPanel(view, cx) {
     .child(iconButton("plus", "Nova tarefa", (ctx) => view.openNewTask(ctx), cx, true))
     .child(iconButton(queue.running ? "pause" : "play", queue.running ? "Parar fila" : "Retomar fila",
       (ctx) => queue.running ? view.stopQueue(ctx) : view.startQueue(ctx), cx));
-  const queueHeader = h_flex().items_center().justify_between().flex_wrap().gap(7).p(9).rounded(8)
-    .bg(t.background).border(1).border_color(t.border)
-    .child(div().text_size(11).font_semibold().text_color(t.dim).child(`FILA  /  ${pending.length}`))
+  const queueHeader = h_flex().items_center().justify_between().flex_wrap().gap(6).pb(2)
+    .child(div().text_size(10).font_semibold().text_color(t.dim).child(`FILA  /  ${pending.length}`))
     .child(queueControls);
-  const queueList = v_flex().id("queue-list").flex_1().min_w(0).gap(8).overflow_y_scrollbar()
+  const queueList = v_flex().id("queue-list").min_w(0).gap(6)
     .when(pending.length === 0, (el) => el.child(div().p(12).child(wrappedText("Sua fila está vazia. Crie uma tarefa para começar.", t.dim))))
     .children(pending.map((task, index) => taskRow(view, task, index, cx, t)));
-  const deliveredSection = v_flex().min_w(0).gap(7).p(10).rounded(9).bg(t.background).border(1).border_color(t.border)
-    .child(div().text_size(11).font_semibold().text_color(t.dim).child(`ENTREGUES  /  ${delivered.length}`))
+  const deliveredSection = v_flex().min_w(0).gap(6).pt(3)
+    .child(div().text_size(10).font_semibold().text_color(t.dim).child(`ENTREGUES  /  ${delivered.length}`))
     .when(delivered.length === 0, (el) => el.child(wrappedText("As tarefas concluídas aparecerão aqui.", t.dim)))
     .children(delivered.map((task) => deliveredRow(view, task, cx, t)));
 
-  const circuitAccent = h_flex().items_center().gap(4)
-    .child(div().text_size(11).font_family("Cascadia Code").text_color(agentAccent).opacity(0.48).child("┌───●"))
-    .child(div().text_size(11).font_family("Cascadia Code").text_color(agentAccent).opacity(0.32).child("──┐"));
-  const titleBlock = v_flex().min_w(0).gap(2)
-    .child(div().text_size(16).font_semibold().text_color(t.foreground).child("TASK QUEUE"))
-    .child(div().text_size(10).text_color(t.muted).child("HERDR  /  CONTROLE DE EXECUÇÃO"));
-  const titleBar = h_flex().items_center().justify_between().flex_wrap().p(12).gap(8).rounded(9)
-    .bg(t.background)
-    .border(1).border_color(agentAccent)
-    .child(h_flex().items_center().gap(10)
-      .child(div().w(3).h(28).rounded(2).bg(agentAccent))
-      .child(titleBlock))
-    .child(v_flex().items_end().min_w(0).gap(2)
-      .child(circuitAccent)
-      .child(wrappedText(selectedTerminal?.name ?? "Selecione um agente", t.muted, 10)));
+  const titleBar = h_flex().items_center().justify_between().flex_wrap().gap(6).pb(2)
+    .child(h_flex().items_center().gap(8).flex_1().min_w(0)
+      .child(div().w(3).h(24).rounded(2).bg(agentAccent))
+      .child(v_flex().min_w(0).gap(1)
+        .child(div().text_size(14).font_semibold().text_color(t.foreground).child("TASK QUEUE"))
+        .child(wrappedText(selectedTerminal?.name ?? "Selecione um agente", t.muted, 9))))
+    .child(agentButtons);
 
   return v_flex().id("task-queue-root").size_full().overflow_y_scrollbar()
-    .bg(t.canvas).border(1).border_color(agentAccent).rounded(9).p(11).gap(10)
+    .bg(t.canvas).border(1).border_color(agentAccent).rounded(8).p(8).gap(7)
     .child(titleBar)
-    .child(agentButtons)
     .child(nowSection)
     .child(queueHeader)
     .child(queueList)
