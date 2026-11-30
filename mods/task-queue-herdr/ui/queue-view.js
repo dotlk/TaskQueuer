@@ -30,7 +30,7 @@ export function button(label, action, cx, primary = false, disabled = false) {
 /** @param {string} icon @param {string} label @param {(cx: any) => void} action @param {any} cx @param {boolean} [primary] @param {boolean} [disabled] */
 function iconButton(icon, label, action, cx, primary = false, disabled = false) {
   const t = /** @type {Record<string, any>} */ (theme());
-  return div().w(30).h(30).rounded(6).items_center().justify_center()
+  return div().flex().w(30).h(30).rounded(6).items_center().justify_center()
     .text_color(primary ? t.accent : t.muted)
     .when(disabled, (el) => el.opacity(0.4))
     .hover((el) => el.text_color(t.accent))
@@ -232,7 +232,7 @@ export function renderPanel(view, cx) {
         : image(iconPath).size(16).opacity(active ? 1 : 0.35)
       : div().text_size(12).font_semibold().text_color(active ? agentColor : t.muted)
         .child((name || "?").slice(0, 1).toUpperCase());
-    return div().id(`agent-${address}`).w(30).h(30).rounded(6).items_center().justify_center()
+    return div().id(`agent-${address}`).flex().w(30).h(30).rounded(6).items_center().justify_center()
       .cursor_pointer()
       .tooltip(name)
       .on_click((_event, ctx) => { view.agentId = address; ctx.notify(); })
