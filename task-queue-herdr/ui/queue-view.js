@@ -67,22 +67,20 @@ function taskOptionIndicator(view, task, option, icon, label, t, editable) {
   const git = view.gitCapabilities;
   const available = option === "gitCommit" ? git.repo : git.origin;
   const disabled = !editable || task.status === "Ready" || git.checking || !available;
-  const stateLabel = checked ? "ativa" : "inativa";
-  const help = git.checking ? "Verificando Git" : !available ? git.message : "";
   return div().flex().w(22).h(22).items_center().justify_center()
     .text_color(checked ? t.accent : t.dim)
     .when(disabled, (el) => el.opacity(checked ? 0.8 : 0.4))
     .when(!disabled, (el) => el.cursor_pointer().hover((item) => item.text_color(t.accent))
       .on_click((_event, ctx) => view.toggleTaskOptionForTask(task, option, ctx)))
-    .tooltip(`${label}: ${stateLabel}${disabled && help ? ` (${help})` : ""}`)
+    .tooltip(label)
     .child(svg(`mods/task-queue-herdr/icons/${icon}.svg`).size(14));
 }
 
 /** @param {any} view @param {import("../queue/task-types.js").Task} task @param {any} t @param {boolean} editable */
 function taskOptionIndicators(view, task, t, editable) {
   return h_flex().items_center().justify_end().gap(3)
-    .child(div().text_size(11).text_color(t.dim).child("Fazer commits"))
-    .child(div().text_size(11).text_color(t.dim).child("Enviar push para origin"));
+    .child(taskOptionIndicator(view, task, "gitCommit", "git-commit", "commit", t, editable))
+    .child(taskOptionIndicator(view, task, "gitPush", "git-push", "push commits", t, editable));
 }
 
 /** @param {any} view @param {any} cx */
