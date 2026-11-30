@@ -15,13 +15,13 @@ Não há dependências externas. O layout `task-queue` mantém a interface do He
 Instale **os dois itens** abaixo. Copie a pasta inteira do mod para `mods`; copie o arquivo JSON de layout para `layouts`:
 
 ```text
-Este repositório: mods/task-queue-herdr/   →   Herdr: ~/.config/herdr-app/mods/task-queue-herdr/
+Este repositório: task-queue-herdr/       →   Herdr: ~/.config/herdr-app/mods/task-queue-herdr/
 Este repositório: layouts/task-queue.json  →   Herdr: ~/.config/herdr-app/layouts/task-queue.json
 ```
 
 No Windows, `~` corresponde a `C:\Users\<seu-usuário>`. Faça estas cópias:
 
-1. Copie a pasta `mods/task-queue-herdr` deste repositório para `%USERPROFILE%\.config\herdr-app\mods\`. O resultado deve ser `%USERPROFILE%\.config\herdr-app\mods\task-queue-herdr\main.js` e `...\mod.json`.
+1. Copie a pasta `task-queue-herdr` deste repositório para `%USERPROFILE%\.config\herdr-app\mods\`. O resultado deve ser `%USERPROFILE%\.config\herdr-app\mods\task-queue-herdr\main.js` e `...\mod.json`.
 2. Copie o arquivo `layouts/task-queue.json` deste repositório para `%USERPROFILE%\.config\herdr-app\layouts\task-queue.json`. Crie a pasta `layouts` se ela ainda não existir.
 
 Dentro da pasta `task-queue-herdr`, `main.js` e `mod.json` devem ficar diretamente no primeiro nível:
@@ -49,7 +49,7 @@ task-queue-herdr/
 └── .task-queue-herdr.json  (criado pelo mod ao salvar a primeira alteração)
 ```
 
-O arquivo `.task-queue-herdr.json` será criado automaticamente nessa mesma pasta ao salvar a primeira alteração. Evite criar uma pasta duplicada como `mods/task-queue-herdr/task-queue-herdr/main.js`.
+O arquivo `.task-queue-herdr.json` será criado automaticamente nessa mesma pasta ao salvar a primeira alteração. No repositório, o código do mod fica em `task-queue-herdr/`; após a instalação, a pasta precisa se chamar `task-queue-herdr` dentro de `mods/` do Herdr.
 
 Ao atualizar o mod, copie a pasta inteira para preservar a nova estrutura de módulos. Mantenha `.task-queue-herdr.json` na raiz da pasta instalada; ele contém as filas e tarefas salvas.
 

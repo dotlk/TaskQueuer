@@ -1,6 +1,6 @@
 # gpui-shell generates this declaration beside each directory that imports
 # gpui-kit. Keep the single canonical copy under types/.
 **/gpui-kit.d.ts
-!mods/task-queue-herdr/types/gpui-kit.d.ts
+!task-queue-herdr/types/gpui-kit.d.ts
 # Runtime queue data belongs to the installed mod, not the source repository.
 .task-queue-herdr.json
