@@ -1,0 +1,4 @@
+# gpui-shell generates this declaration beside each directory that imports
+# gpui-kit. Keep the single canonical copy under types/.
+**/gpui-kit.d.ts
+!mods/task-queue-herdr/types/gpui-kit.d.ts
