@@ -151,7 +151,7 @@ function statusColor(task) {
 
 /** @param {any} view @param {import("../queue/task-types.js").Task} task @param {any} cx @param {any} t @param {boolean} [editable] */
 function taskPromptBlock(view, task, cx, t, editable = false) {
-  return v_flex().id(`task-prompt-${task.id}`).min_w(0)
+  return v_flex().id(`task-prompt-${task.id}`).w_full().min_w(0)
     .max_h(170).overflow_y_scrollbar().gap(6).p(7).rounded(6)
     .bg(t.surface).border(1).border_color(editable ? t.accent : t.border)
     .when(editable, (el) => el.cursor_pointer()
@@ -227,13 +227,13 @@ function deliveredRow(view, task, cx, t) {
   const summary = v_flex().flex_1().min_w(0).gap(4)
     .on_click((_event, ctx) => { view.expanded = view.expanded === task.id ? null : task.id; ctx.notify(); })
     .child(wrappedText(task.title, t.foreground))
-    .child(wrappedText(task.summary || "Sem resumo de entrega.", t.muted))
-    .when(view.expanded === task.id, (el) => el.child(details));
+    .child(wrappedText(task.summary || "Sem resumo de entrega.", t.muted));
 
   return v_flex().id(`delivered-${task.id}`).min_w(0).gap(4).p(8).rounded(7).bg(t.background)
     .child(h_flex().items_start().gap(7).min_w(0)
       .child(summary)
       .child(iconButton("close", "Remover tarefa entregue", (ctx) => view.removeDeliveredTask(task, ctx), cx)))
+    .when(view.expanded === task.id, (el) => el.child(details))
     .child(taskOptionIndicators(view, task, t, false));
 }
 
