@@ -98,16 +98,22 @@ export async function pollAgent(view, cx) {
     const turnAdvanced = active.execution?.baselineTurn !== null &&
       active.execution?.baselineTurn !== undefined &&
       typeof terminalState.turn === "number" && terminalState.turn > active.execution.baselineTurn;
-    const executionFinished = Boolean(active.execution?.sawWorking || turnAdvanced);
+    // Herdr keeps finished, unfocused agents in `done` until someone looks at
+    // their chat. Treat that as completion here so queue advancement does not
+    // depend on focusing the terminal and changing its status to `idle`.
+    const executionFinished = agentStatus === "done" ||
+      Boolean(active.execution?.sawWorking || turnAdvanced);
     const timedOutBeforeStart = Boolean(active.execution &&
       Date.now() - active.execution.submittedAt > 30000 && !executionFinished);
-    if (isVisibleQueue() && agentStatus === "idle" && executionFinished && active.status === "In Progress") {
+    if (isVisibleQueue() && (agentStatus === "done" || agentStatus === "idle") &&
+        executionFinished && active.status === "In Progress") {
       view.processingMessage = "Confirmando a resposta final do agente…";
       cx.notify();
     }
     const lastProgressReadAt = view.lastProgressReadAtByAgent[agentId] ?? 0;
     const readProgress = agentStatus === "working" && Date.now() - lastProgressReadAt >= 1000;
     const shouldReadOutput = agentStatus === "blocked" || agentStatus === "error" || readProgress ||
+      (agentStatus === "done" && executionFinished) ||
       (agentStatus === "idle" && (executionFinished || !active.execution || timedOutBeforeStart));
     const output = shouldReadOutput
       ? await hc(["read", terminal.address, "--lines", "120"])
@@ -170,7 +176,7 @@ export async function pollAgent(view, cx) {
       active.blockReason = "O terminal do agente informou erro. Confira o chat antes de retomar.";
       setTaskStatus(active, "Blocked");
       changed = true;
-    } else if (active.status === "In Progress" && agentStatus === "idle") {
+    } else if (active.status === "In Progress" && (agentStatus === "idle" || agentStatus === "done")) {
       const outcome = taskOutcome(output.stdout);
       active.waitingForCommandApproval = false;
       if (outcome?.type === "awaiting_approval") {
