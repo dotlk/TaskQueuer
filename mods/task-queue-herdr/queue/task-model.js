@@ -140,20 +140,31 @@ export function placeCancelledTaskAfterApproved(queue, task) {
 /** @param {Task} task @returns {string} */
 export function taskPrompt(task) {
   const lines = [
-    "Execute esta tarefa aprovada no projeto atual e fa\u00e7a as altera\u00e7\u00f5es necess\u00e1rias.",
-    "T\u00edtulo: " + task.title,
+    "Execute esta tarefa aprovada no projeto atual e faça as alterações necessárias.",
+    "Título: " + task.title,
     "Prompt: " + task.prompt,
   ];
+
   if (task.options?.gitCommit) {
-    lines.push("Fa\u00e7a commits Git com mensagens claras para conjuntos l\u00f3gicos de mudan\u00e7as durante a implementa\u00e7\u00e3o. N\u00e3o inclua altera\u00e7\u00f5es preexistentes que n\u00e3o perten\u00e7am a esta tarefa. Se um commit necess\u00e1rio falhar, informe o impedimento em vez de declarar a entrega completa.");
+    lines.push(
+      "Faça commits Git com mensagens claras para conjuntos lógicos de mudanças durante a implementação.",
+      "Se um commit necessário falhar, informe o impedimento em vez de declarar a entrega completa."
+    );
   }
+
   if (task.options?.gitPush) {
-    lines.push("Envie os commits desta tarefa para o reposit\u00f3rio remoto origin ao concluir. Se o push falhar, informe o impedimento em vez de declarar a entrega completa.");
+    lines.push(
+      "Envie os commits desta tarefa para o repositório remoto origin ao concluir.",
+      "Se o push falhar, informe o impedimento em vez de declarar a entrega completa."
+    );
   }
+
   lines.push(
-    "Ao terminar, responda com uma frase curta come\u00e7ando por 'Entrega:' e resumindo o resultado. N\u00e3o inclua JSON.",
-    "Se n\u00e3o puder continuar, termine com 'Impedimento:' e explique o motivo. Se precisar de uma decis\u00e3o, use 'Preciso de decis\u00e3o:' e fa\u00e7a a pergunta.",
+    "Ao terminar, responda com uma frase curta começando por 'Entrega:' e resumindo o resultado.",
+    "Se não puder continuar, termine com 'Impedimento:' e explique o motivo.",
+    "Se precisar de uma decisão, use 'Preciso de decisão:' e faça a pergunta."
   );
+
   return lines.join("\n");
 }
 

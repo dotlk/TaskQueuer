@@ -81,8 +81,8 @@ function taskOptionIndicator(view, task, option, icon, label, t, editable) {
 /** @param {any} view @param {import("../queue/task-types.js").Task} task @param {any} t @param {boolean} editable */
 function taskOptionIndicators(view, task, t, editable) {
   return h_flex().items_center().justify_end().gap(3)
-    .child(taskOptionIndicator(view, task, "gitCommit", "git-commit", "Fazer commits", t, editable))
-    .child(taskOptionIndicator(view, task, "gitPush", "git-push", "Enviar push para origin", t, editable));
+    .child(div().text_size(11).text_color(t.dim).child("Fazer commits"))
+    .child(div().text_size(11).text_color(t.dim).child("Enviar push para origin"));
 }
 
 /** @param {any} view @param {any} cx */
