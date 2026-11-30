@@ -61,6 +61,30 @@ function taskOption(view, option, label, help, checked, disabled, cx) {
       .child(wrappedText(help, t.muted, 10)));
 }
 
+/** @param {any} view @param {import("../queue/task-types.js").Task} task @param {"gitCommit" | "gitPush"} option @param {string} icon @param {string} label @param {any} t @param {boolean} editable */
+function taskOptionIndicator(view, task, option, icon, label, t, editable) {
+  const checked = Boolean(task.options?.[option]);
+  const git = view.gitCapabilities;
+  const available = option === "gitCommit" ? git.repo : git.origin;
+  const disabled = !editable || task.status === "Ready" || git.checking || !available;
+  const stateLabel = checked ? "ativa" : "inativa";
+  const help = git.checking ? "Verificando Git" : !available ? git.message : "";
+  return div().flex().w(22).h(22).items_center().justify_center()
+    .text_color(checked ? t.accent : t.dim)
+    .when(disabled, (el) => el.opacity(checked ? 0.8 : 0.4))
+    .when(!disabled, (el) => el.cursor_pointer().hover((item) => item.text_color(t.accent))
+      .on_click((_event, ctx) => view.toggleTaskOptionForTask(task, option, ctx)))
+    .tooltip(`${label}: ${stateLabel}${disabled && help ? ` (${help})` : ""}`)
+    .child(svg(`mods/task-queue-herdr/icons/${icon}.svg`).size(14));
+}
+
+/** @param {any} view @param {import("../queue/task-types.js").Task} task @param {any} t @param {boolean} editable */
+function taskOptionIndicators(view, task, t, editable) {
+  return h_flex().items_center().justify_end().gap(3)
+    .child(taskOptionIndicator(view, task, "gitCommit", "git-commit", "Fazer commits", t, editable))
+    .child(taskOptionIndicator(view, task, "gitPush", "git-push", "Enviar push para origin", t, editable));
+}
+
 /** @param {any} view @param {any} cx */
 export function renderNewTask(view, cx) {
   const t = /** @type {Record<string, any>} */ (theme());
@@ -191,7 +215,8 @@ function taskRow(view, task, index, cx, t) {
     })
     .on_window_mouse_up("left", (_event, ctx) => view.dropAt(index, ctx))
     .child(taskHeader)
-    .when(view.expanded === task.id, (el) => el.child(details));
+    .when(view.expanded === task.id, (el) => el.child(details))
+    .child(taskOptionIndicators(view, task, t, true));
 }
 
 /** @param {any} view @param {import("../queue/task-types.js").Task} task @param {any} cx @param {any} t */
@@ -205,10 +230,11 @@ function deliveredRow(view, task, cx, t) {
     .child(wrappedText(task.summary || "Sem resumo de entrega.", t.muted))
     .when(view.expanded === task.id, (el) => el.child(details));
 
-  return h_flex().id(`delivered-${task.id}`).items_start().gap(7).p(8).rounded(7).bg(t.background)
-    .min_w(0)
-    .child(summary)
-    .child(iconButton("close", "Remover tarefa entregue", (ctx) => view.removeDeliveredTask(task, ctx), cx));
+  return v_flex().id(`delivered-${task.id}`).min_w(0).gap(4).p(8).rounded(7).bg(t.background)
+    .child(h_flex().items_start().gap(7).min_w(0)
+      .child(summary)
+      .child(iconButton("close", "Remover tarefa entregue", (ctx) => view.removeDeliveredTask(task, ctx), cx)))
+    .child(taskOptionIndicators(view, task, t, false));
 }
 
 /** @param {any} view @param {any} cx */

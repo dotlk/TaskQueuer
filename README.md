@@ -72,6 +72,8 @@ O layout `task-queue` conserva a barra lateral, as abas, os terminais e a barra 
 
 ## Uso
 
+As opções Git também aparecem como ícones no canto inferior direito dos cartões. É possível alterná-las antes de a tarefa ficar Ready; ativar Push também ativa Commit, e desativar Commit desativa Push. Em Entregues, os ícones registram as opções usadas e ficam somente para consulta.
+
 1. Selecione um agente reconhecido pelo Herdr. A fila acompanha o agente selecionado; os botões no cabeçalho também permitem trocar de agente. Cada terminal tem uma fila independente.
 2. Clique em **+ Nova tarefa**. Informe título e Prompt. Commit fica disponível em repositórios Git. Push só fica disponível quando existe origin e, ao ativá-lo, Commit também é ativado.
 3. Reordene os itens da seção **Fila** arrastando-os ou usando as setas nos detalhes. A lista ordenada define a prioridade. O botão **×** abre uma confirmação; ao confirmar, remove permanentemente só aquela tarefa. Clique no X novamente ou em **Cancelar** para fechar a confirmação.

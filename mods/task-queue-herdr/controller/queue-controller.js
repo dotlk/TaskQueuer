@@ -144,6 +144,7 @@ export default class TaskQueueController {
     }
 
     if (!checking() && this.mode === "panel") {
+      cx.spawn(async (/** @type {any} */ cx) => this.detectGitCapabilities(cx));
       cx.spawn(async (/** @type {any} */ cx) => {
         try {
           const loaded = await loadQueue(readTextFile, DATA_PATH);
@@ -288,6 +289,25 @@ export default class TaskQueueController {
       ...(option === "gitPush" && enabled ? { gitCommit: true } : {}),
       ...(option === "gitCommit" && !enabled ? { gitPush: false } : {}),
     };
+  }
+
+  /** @param {import("../queue/task-types.js").Task} task @param {"gitCommit" | "gitPush"} option @param {any} cx */
+  toggleTaskOptionForTask(task, option, cx) {
+    const queue = this.queue();
+    if (task.status === "Ready" || task.status === "Done" || !queue.tasks.includes(task)) return;
+    if (this.gitCapabilities.checking) return;
+    if (option === "gitCommit" && !this.gitCapabilities.repo) return;
+    if (option === "gitPush" && !this.gitCapabilities.origin) return;
+
+    task.options ??= { gitCommit: false, gitPush: false };
+    const enabled = !task.options[option];
+    task.options = {
+      ...task.options,
+      [option]: enabled,
+      ...(option === "gitPush" && enabled ? { gitCommit: true } : {}),
+      ...(option === "gitCommit" && !enabled ? { gitPush: false } : {}),
+    };
+    this.save(cx);
   }
 
   /** @param {any} cx */
