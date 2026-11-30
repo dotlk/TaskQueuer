@@ -130,6 +130,8 @@ function taskPromptBlock(view, task, cx, t, editable = false) {
 
 /** @param {any} view @param {import("../queue/task-types.js").Task} task @param {number} index @param {any} cx @param {any} t */
 function taskRow(view, task, index, cx, t) {
+  const isDragging = view.dragIndex === index;
+  const isDropTarget = view.dragIndex !== null && view.dragTargetIndex === index && !isDragging;
   const isReady = task.status === "Ready";
   const isWaiting = task.status === "Waiting" || task.status === "Queued";
   const canRemove = isWaiting && view.confirmRemoveTaskId === task.id;
@@ -147,7 +149,8 @@ function taskRow(view, task, index, cx, t) {
       ? iconButton("arrow-right", "Continuar tarefa", (ctx) => view.continueTask(task, ctx), cx, true)
       : null;
   const taskHeader = h_flex().items_center().gap(7)
-    .child(svg("mods/task-queue-herdr/icons/grip.svg").size(14).text_color(t.dim))
+    .child(svg("mods/task-queue-herdr/icons/grip.svg").size(14)
+      .text_color(isDragging || isDropTarget ? t.accent : t.dim))
     .child(v_flex().flex_1().min_w(0).gap(3)
       .on_click((_event, ctx) => { view.expanded = view.expanded === task.id ? null : task.id; ctx.notify(); })
       .child(wrappedText(task.title, isReady ? "#22c55e" : t.foreground))
@@ -163,8 +166,20 @@ function taskRow(view, task, index, cx, t) {
       .child(iconButton("close", "Manter tarefa", (ctx) => view.requestRemoveTask(task, ctx), cx))));
   return v_flex().id(`task-${task.id}`).p(8).gap(4).rounded(7)
     .bg(t.background).border(1).border_color(t.border)
-    .on_mouse_down("left", () => { view.dragIndex = index; view.dragTargetIndex = index; })
-    .on_hover((hovered) => { if (hovered && view.dragIndex !== null) view.dragTargetIndex = index; })
+    .when(isDragging, (el) => el.cursor_grabbing().opacity(0.5).border_color(t.accent))
+    .when(isDropTarget, (el) => el.bg(t.surface).border_color(t.accent))
+    .when(!isDragging, (el) => el.cursor_grab())
+    .on_mouse_down("left", (_event, ctx) => {
+      view.dragIndex = index;
+      view.dragTargetIndex = index;
+      ctx.notify();
+    })
+    .on_hover((hovered, ctx) => {
+      if (hovered && view.dragIndex !== null && view.dragTargetIndex !== index) {
+        view.dragTargetIndex = index;
+        ctx.notify();
+      }
+    })
     .on_window_mouse_up("left", (_event, ctx) => view.dropAt(index, ctx))
     .child(taskHeader)
     .when(view.expanded === task.id, (el) => el.child(details));
