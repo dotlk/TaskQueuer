@@ -69,6 +69,8 @@ export default class TaskQueueController {
   dragIndex = null;
   /** @type {number | null} */
   dragTargetIndex = null;
+  /** @type {{ index: number, x: number, y: number } | null} */
+  dragPress = null;
   busy = false;
   /** @type {string | null} */
   sendingTaskId = null;
@@ -117,6 +119,7 @@ export default class TaskQueueController {
     this.confirmRemoveTaskId = null;
     this.dragIndex = null;
     this.dragTargetIndex = null;
+    this.dragPress = null;
     this.busy = false;
     this.sendingTaskId = null;
     this.sendingPurpose = null;
@@ -770,14 +773,33 @@ export default class TaskQueueController {
     this.save(cx);
   }
 
-  /** @param {number} index @param {any} cx */
+  /** @param {number} _index @param {any} cx */
   dropAt(index, cx) {
+    this.dragPress = null;
     if (this.dragIndex === null) return;
     const target = this.dragTargetIndex ?? index;
-    if (index !== target) return;
     if (this.dragIndex !== target) this.moveTask(this.dragIndex, target, cx);
     this.dragIndex = null;
     this.dragTargetIndex = null;
+  }
+
+  /** @param {number} index @param {{x: number, y: number}} position */
+  beginTaskDrag(index, position) {
+    this.dragPress = { index, x: position.x, y: position.y };
+  }
+
+  /** @param {number} index @param {{x: number, y: number, pressed_button?: string}} position @param {any} cx */
+  updateTaskDrag(index, position, cx) {
+    const press = this.dragPress;
+    if (!press || index !== press.index || position.pressed_button !== "left") return;
+
+    if (this.dragIndex === null) {
+      const distance = Math.hypot(position.x - press.x, position.y - press.y);
+      if (distance < 5) return;
+      this.dragIndex = press.index;
+      this.dragTargetIndex = index;
+      cx.notify();
+    }
   }
 
   /** @param {any} cx */

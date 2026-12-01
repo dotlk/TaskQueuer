@@ -201,10 +201,9 @@ function taskRow(view, task, index, cx, t) {
     .when(isDropTarget, (el) => el.bg(t.surface).border_color(t.accent))
     .when(!isDragging, (el) => el.cursor_grab())
     .on_mouse_down("left", (_event, ctx) => {
-      view.dragIndex = index;
-      view.dragTargetIndex = index;
-      ctx.notify();
+      view.beginTaskDrag(index, _event.position);
     })
+    .on_window_mouse_move((event, ctx) => view.updateTaskDrag(index, event, ctx))
     .on_hover((hovered, ctx) => {
       if (hovered && view.dragIndex !== null && view.dragTargetIndex !== index) {
         view.dragTargetIndex = index;
